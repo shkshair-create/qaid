@@ -1,7 +1,7 @@
 name: Verify Qaid phone build
 on:
   push:
-    branches: [qaid-visual-preview]
+    branches: [qaid-next-rooms]
   workflow_dispatch:
 permissions:
   contents: write
@@ -50,10 +50,11 @@ jobs:
                   p='Models/jpg/1k/'+name+'/'+i['uri'].split('/')[-1]
                   file(http+p,'poly/'+p,bytes.fromhex('ffd8ff'))
           with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-              jobs=[pool.submit(prop,n) for n in ('wooden_table_02','old_bed_frame','GothicCabinet_01')]
+              jobs=[pool.submit(prop,n) for n in ('wooden_table_02','old_bed_frame','GothicCabinet_01','wooden_bookshelf_worn','electric_stove')]
               jobs += [pool.submit(file,'https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/Soldier.glb','Soldier.glb',b'glTF',2160468),pool.submit(file,http+'HDRIs/hdr/1k/stone_pines_1k.hdr','poly/HDRIs/hdr/1k/stone_pines_1k.hdr',b'#?',1716388)]
               for n in ('Color','NormalGL','Roughness'):
                   f='Concrete034_1K-JPG_'+n+'.jpg'; jobs.append(pool.submit(file,mirror+f,'concrete/'+f,bytes.fromhex('ffd8ff')))
+              jobs.append(pool.submit(file,'https://www.getcarve.app/assets/waggleton-doberman.glb','Doberman.glb',b'glTF',654988))
               for j in jobs: j.result()
           pkg=pathlib.Path('/tmp/qaid-check/node_modules/three'); seen=set()
           def js(p):
@@ -98,9 +99,19 @@ jobs:
             await page.waitForFunction(()=>+document.querySelector('#stage').dataset.furniture>=5);
             await page.screenshot({path:'verification/corridor-phone.png'});
             await click('left',4);await click('up',11);await page.locator('#hide').tap();await text('Hidden');
-            await page.locator('#hide').tap();await page.evaluate(()=>{const b=id=>document.getElementById(id).click();for(let i=0;i<26;i++)b('up');for(let i=0;i<4;i++)b('right');b('use')});await text('Corridor cleared');await text('300');
+            await page.locator('#hide').tap();await page.evaluate(()=>{const b=id=>document.getElementById(id).click();for(let i=0;i<26;i++)b('up');for(let i=0;i<4;i++)b('right');b('use')});await text('Corridor cleared');
+            await page.waitForFunction(()=>+document.querySelector('#stage').dataset.furniture>=11);
+            await page.screenshot({path:'verification/library-phone.png'});
+            await page.evaluate(()=>{const b=(id,n=1)=>{while(n--)document.getElementById(id).click()};b('right',4);b('up',4);b('use')});await text('Wrong book');
+            await page.evaluate(()=>{const b=(id,n=1)=>{while(n--)document.getElementById(id).click()};b('up',6);b('use');b('left',8);b('up',3);b('use');b('up',11);b('use',2);b('up',13);b('right',4);b('use')});await text('Kitchen breach');
+            await page.waitForFunction(()=>document.querySelector('#stage').dataset.dog==='ready');
+            await page.screenshot({path:'verification/kitchen-phone.png'});
+            await page.evaluate(()=>{const b=(id,n=1)=>{while(n--)document.getElementById(id).click()};b('right',4);b('up',4);b('use');b('up',17);b('use')});
+            await page.locator('#pin').fill('044');await page.locator('#code button').first().tap();await text('Wrong timer');
+            await page.locator('#pin').fill('045');await page.locator('#code button').first().tap();await text('Trapdoor unlocked');
+            await page.evaluate(()=>{const b=(id,n=1)=>{while(n--)document.getElementById(id).click()};b('left',4);b('up',16);b('use')});await text('Four levels cleared');await text('1000');
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
-            await browser.close();console.log('PASS: two textured scenes, zero remote runtime downloads, key and gate puzzles, wardrobe hide, corridor clear, phone layout.');
+            await browser.close();console.log('PASS: four textured scenes, zero remote runtime downloads, book alarm, mirrors, kitchen timer, trapdoor and phone layout.');
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           node /tmp/qaid-check/verify.cjs
@@ -110,7 +121,7 @@ jobs:
           name: qaid-phone-verification
           path: verification/*.png
       - name: Commit verified local assets to preview branch
-        if: github.ref == 'refs/heads/qaid-visual-preview'
+        if: github.ref == 'refs/heads/qaid-next-rooms'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
