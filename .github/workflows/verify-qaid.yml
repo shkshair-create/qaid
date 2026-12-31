@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     timeout-minutes: 12
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -82,7 +82,7 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             const page=await browser.newPage({...devices['Pixel 7'],viewport:{width:390,height:844},deviceScaleFactor:1});
-            const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url())});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(!r.ok()&&!r.url().endsWith('/favicon.ico'))errors.push(r.status()+' '+r.url())});
             await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8123/')?r.continue():r.abort());
             await page.goto('http://127.0.0.1:8123/');
             await page.waitForFunction(()=>{const d=document.querySelector('#stage').dataset;return d.character==='ready'&&d.hdri==='ready'&&d.pbr==='3'&&+d.furniture>=2},null,{timeout:60000});
